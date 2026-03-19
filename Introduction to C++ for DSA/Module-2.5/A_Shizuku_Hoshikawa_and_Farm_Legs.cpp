@@ -1,0 +1,28 @@
+#include<bits/stdc++.h>
+using namespace std;
+int main()
+{
+    int n;
+    cin >> n;
+    while(n--)
+    {
+        int x;
+        cin >> x;
+        if(x%2==0)
+        {
+        if(x<=4)
+        {
+            cout << x/2 << endl;
+        }
+        else
+        {
+            cout << (x/4) + 1 << endl;
+        }
+        }
+        else
+        {
+            cout << 0 << endl;
+        }
+    }
+    return 0;
+}

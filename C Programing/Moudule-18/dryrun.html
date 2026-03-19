@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>C কোড ড্রাই রান সিমুলেটর</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'primary': '#1e3a8a', // Dark blue
+                        'secondary': '#fcd34d', // Amber
+                        'background': '#f1f5f9', // Light Slate
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom styles for clean UI */
+        textarea {
+            resize: none;
+            font-family: monospace;
+            tab-size: 4;
+            /* Optional: Make scrollbars subtle */
+            scrollbar-width: thin;
+            scrollbar-color: #94a3b8 #f1f5f9;
+        }
+        /* Style for the dry-run output */
+        #output-area {
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            min-height: 100px;
+        }
+    </style>
+</head>
+<body class="bg-background min-h-screen p-4 sm:p-8 font-sans">
+
+    <div class="max-w-4xl mx-auto bg-white rounded-xl shadow-2xl p-6 sm:p-10">
+        <h1 class="text-3xl sm:text-4xl font-extrabold text-primary mb-2 text-center">
+            C কোড ড্রাই রান অ্যাসিস্ট্যান্ট
+        </h1>
+        <p class="text-center text-gray-600 mb-8">
+            আপনার C প্রোগ্রাম লিখুন এবং জেমিনি-এর সাহায্যে এক্সিকিউশন সিমুলেশন দেখুন।
+        </p>
+
+        <!-- Main Grid Layout -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+            <!-- C Code Editor -->
+            <div class="col-span-1">
+                <label for="c-code" class="block text-lg font-semibold text-gray-800 mb-2">C কোড (<span class="text-red-500">*</span>)</label>
+                <textarea id="c-code" rows="15" class="w-full p-4 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary transition duration-150 shadow-inner" placeholder="#include <stdio.h>
+int main() {
+    int sum = 0;
+    for (int i = 1; i <= 3; i++) {
+        sum += i;
+    }
+    printf(\"Sum: %d\\n\", sum);
+    return 0;
+}"></textarea>
+            </div>
+
+            <!-- Program Input & Output -->
+            <div class="col-span-1 flex flex-col space-y-6">
+                
+                <!-- Input Area -->
+                <div>
+                    <label for="program-input" class="block text-lg font-semibold text-gray-800 mb-2">প্রোগ্রাম ইনপুট (যদি প্রয়োজন হয়)</label>
+                    <textarea id="program-input" rows="4" class="w-full p-4 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary transition duration-150 shadow-inner" placeholder="যেমন: 5 (যদি scanf ব্যবহার করা হয়)"></textarea>
+                </div>
+
+                <!-- Simulation Output Area -->
+                <div>
+                    <label class="block text-lg font-semibold text-gray-800 mb-2">ড্রাই রান/সিমুলেশন আউটপুট</label>
+                    <div id="output-area" class="w-full p-4 bg-gray-100 border border-gray-300 rounded-lg shadow-inner text-gray-700 overflow-auto">
+                        এখানে আপনার ড্রাই রান বিশ্লেষণ দেখানো হবে।
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Action Button and Status -->
+        <div class="mt-8 flex flex-col sm:flex-row items-center justify-between">
+            <button id="run-button" 
+                    class="w-full sm:w-auto px-8 py-3 bg-primary text-white font-bold rounded-full transition-all duration-300 shadow-lg hover:bg-blue-800 hover:shadow-xl transform hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed">
+                সিমুলেশন রান করুন
+            </button>
+            <div id="status-message" class="mt-4 sm:mt-0 text-lg font-medium text-gray-600">
+                প্রস্তুত।
+            </div>
+        </div>
+
+    </div>
+
+    <script type="module">
+        // Global variables for Firebase configuration (provided by Canvas environment)
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const apiKey = ""; // API key is left empty as Canvas handles it.
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+
+        const cCodeElement = document.getElementById('c-code');
+        const inputElement = document.getElementById('program-input');
+        const outputAreaElement = document.getElementById('output-area');
+        const runButton = document.getElementById('run-button');
+        const statusMessage = document.getElementById('status-message');
+
+        /**
+         * LLM কে C কোড বিশ্লেষণে গাইড করার জন্য সিস্টেম প্রম্পট।
+         */
+        const systemPrompt = `আপনি একজন C প্রোগ্রাম ড্রাই রান সিমুলেটর এবং শিক্ষামূলক সহকারী। আপনার কাজ হল প্রদত্ত C কোড এবং ইনপুট ডেটা বিশ্লেষণ করা।
+
+আপনি অবশ্যই একটি কাঠামোগত, ধাপে ধাপে প্রোগ্রামের এক্সিকিউশনের ব্যাখ্যা দেবেন, যার মধ্যে নিম্নলিখিত বিষয়গুলো থাকবে:
+১. প্রতিটি প্রধান অপারেশনের পরে (যেমন: ইনিশিয়ালাইজেশন, অ্যাসাইনমেন্ট, লুপের পুনরাবৃত্তি) মূল ভেরিয়েবলগুলোর স্টেট (মান)।
+২. লুপের শর্ত কিভাবে পরিবর্তিত হচ্ছে এবং কখন লুপটি শেষ হচ্ছে।
+৩. কনসোলে ঠিক কী আউটপুট প্রিন্ট হবে।
+
+সম্পূর্ণ ব্যাখ্যাটি সহজ এবং শিক্ষণীয় বাংলা ভাষায় (ল্যাটিন স্ক্রিপ্টে) দেবেন।
+
+স্ট্রাকচারটি নিম্নরূপ হতে হবে:
+### ড্রাই রান বিশ্লেষণ
+১. লাইন X: ভেরিয়েবল 'i'-কে 0 দিয়ে ইনিশিয়ালাইজ করা হলো।
+২. লাইন Y (লুপের শুরু): শর্ত (i < 5) সত্য।
+৩. ... (সমস্ত ধাপের জন্য চালিয়ে যান, ভেরিয়েবল পরিবর্তন দেখানো আবশ্যক)
+
+### চূড়ান্ত আউটপুট
+প্রোগ্রামটি প্রিন্ট করে: ...
+`;
+
+        /**
+         * মেইন লজিক: জেমিনি এপিআই ব্যবহার করে ড্রাই রান জেনারেট করা।
+         */
+        async function runSimulation() {
+            const code = cCodeElement.value.trim();
+            const inputData = inputElement.value.trim();
+
+            if (!code) {
+                outputAreaElement.innerHTML = `<span class="text-red-600">অনুগ্রহ করে C কোড প্রদান করুন।</span>`;
+                return;
+            }
+
+            // UI আপডেট
+            runButton.disabled = true;
+            statusMessage.textContent = 'বিশ্লেষণ চলছে... (দয়া করে অপেক্ষা করুন)';
+            outputAreaElement.innerHTML = '<div class="flex items-center justify-center h-full"><svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-primary" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> কোড বিশ্লেষণ করা হচ্ছে...</div>';
+            
+            // ব্যবহারকারীর জন্য প্রম্পট তৈরি করা
+            const userQuery = `C কোড:
+---
+${code}
+---
+প্রোগ্রামের ইনপুট:
+---
+${inputData || "কোন ইনপুট নেই।"}
+---
+উপরে দেওয়া C কোড এবং ইনপুট ব্যবহার করে প্রোগ্রামটির সম্পূর্ণ ড্রাই রান বিশ্লেষণ বাংলাতে (ল্যাটিন স্ক্রিপ্টে) করে দিন।`;
+
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                systemInstruction: {
+                    parts: [{ text: systemPrompt }]
+                },
+            };
+
+            const maxRetries = 3;
+            let currentDelay = 1000; // 1 second
+
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        if (response.status === 429 && i < maxRetries - 1) {
+                            // 429 (Too Many Requests) - Retry with exponential backoff
+                            await new Promise(resolve => setTimeout(resolve, currentDelay));
+                            currentDelay *= 2;
+                            continue;
+                        }
+                        throw new Error(`API Error: ${response.status} ${response.statusText}`);
+                    }
+
+                    const result = await response.json();
+                    
+                    const candidate = result.candidates?.[0];
+                    if (candidate && candidate.content?.parts?.[0]?.text) {
+                        const text = candidate.content.parts[0].text;
+                        
+                        // আউটপুটকে Markdown থেকে HTML এ রূপান্তর করা
+                        const formattedText = text
+                            .replace(/### (.*)/g, '<h3 class="text-xl font-bold mt-4 mb-2 text-primary">$1</h3>') // Heading 3
+                            .replace(/## (.*)/g, '<h2 class="text-2xl font-bold mt-6 mb-3 text-primary">$1</h2>') // Heading 2
+                            .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>') // Bold text
+                            .replace(/\n/g, '<br>'); // New lines
+
+                        outputAreaElement.innerHTML = formattedText;
+                        statusMessage.textContent = 'বিশ্লেষণ সফলভাবে সম্পন্ন হয়েছে।';
+                    } else {
+                        throw new Error("API থেকে কোনো বৈধ কনটেন্ট পাওয়া যায়নি।");
+                    }
+                    break; // Success, exit the loop
+
+                } catch (error) {
+                    console.error("ড্রাই রান সিমুলেশনে ত্রুটি:", error);
+                    outputAreaElement.innerHTML = `<span class="text-red-600 font-bold">একটি ত্রুটি ঘটেছে।</span><br><br>কারণ: ${error.message}<br>দয়া করে আপনার কোড অথবা ইনপুট চেক করুন।`;
+                }
+            }
+
+            // UI পুনরায় সক্ষম করা
+            runButton.disabled = false;
+        }
+
+        runButton.addEventListener('click', runSimulation);
+
+        // Initial setup for the output area content
+        window.onload = () => {
+             // Ensure the initial message is visible once loaded
+             if (statusMessage.textContent === 'প্রস্তুত।') {
+                 outputAreaElement.innerHTML = 'এখানে আপনার ড্রাই রান বিশ্লেষণ দেখানো হবে।';
+             }
+        };
+
+    </script>
+
+</body>
+</html>

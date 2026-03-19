@@ -1,0 +1,1 @@
+{"name":"Local: dfs_on_2d_grid","url":"e:\\Phitron\\Introduction to Algorithm\\Module-03\\dfs_on_2d_grid.cpp","tests":[{"id":1772132092837,"input":"5 6\n...D.#\n.R...#\n....#.\n..#...\n.#.##.\n2 5","output":""}],"interactive":false,"memoryLimit":1024,"timeLimit":3000,"srcPath":"e:\\Phitron\\Introduction to Algorithm\\Module-03\\dfs_on_2d_grid.cpp","group":"local","local":true}

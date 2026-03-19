@@ -1,0 +1,42 @@
+#include<bits/stdc++.h>
+using namespace std;
+vector<int>adj_list[1005];
+bool vis[1005];
+int cnt = 0;
+void dfs(int src)
+{
+    vis[src] = true;
+    cnt++;
+    for(int child : adj_list[src])
+    {
+        if(!vis[child])
+           dfs(child);
+    }
+}
+int main()
+{
+    int n,e;
+    cin >> n >> e;
+    while(e--)
+    {
+        int a,b;
+        cin >> a >> b;
+        adj_list[a].push_back(b);
+        adj_list[b].push_back(a);
+    }
+    memset(vis,false,sizeof(vis));
+    vector<int>v;
+    for(int i=0;i<n;i++)
+    {
+        if(!vis[i])
+        {
+            dfs(i);
+            v.push_back(cnt);
+        }
+        cnt = 0;
+    }
+    sort(v.begin(),v.end());
+    for(int x : v)
+       cout << x << " ";
+    return 0;
+}
